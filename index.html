@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>图解法求解线性规划问题</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Quicksand', 'Segoe UI', 'PingFang SC', system-ui, sans-serif;
+        }
+        body {
+            background-color: #faf7f5;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1400px;
+            width: 100%;
+            background-color: #ffffff;
+            border-radius: 48px;
+            box-shadow: 0 20px 40px -10px rgba(190, 170, 160, 0.25);
+            padding: 28px 32px;
+            border: 1px solid #fff4ed;
+            display: flex;
+            flex-direction: column;
+            min-height: 90vh; /* 保证容器有足够高度 */
+        }
+
+        /* 标题区 */
+        .title-section {
+            margin-bottom: 20px;
+            border-bottom: 3px solid #ffe0b5;
+            padding-bottom: 16px;
+            flex-shrink: 0; /* 防止压缩 */
+        }
+        .main-title {
+            font-size: 2.2rem;
+            font-weight: 600;
+            color: #7b5e4f;
+            letter-spacing: -0.3px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .main-title span {
+            background: #fff0d8;
+            color: #6a4f41;
+            font-size: 1.1rem;
+            padding: 6px 24px;
+            border-radius: 60px;
+            font-weight: 500;
+        }
+        .sub-title {
+            font-size: 1.1rem;
+            color: #a78675;
+            margin-top: 6px;
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+        .sub-title .constraint {
+            background: #f5ede8;
+            padding: 4px 18px;
+            border-radius: 40px;
+            font-family: 'JetBrains Mono', monospace;
+            color: #5f4e44;
+            font-size: 0.95rem;
+        }
+
+        /* 主内容区 - 使用flex填充剩余空间 */
+        .main-panel {
+            display: flex;
+            gap: 24px;
+            flex: 1; /* 占满剩余高度 */
+            min-height: 0; /* 防止flex溢出 */
+        }
+
+        /* 左侧画布列 */
+        .canvas-column {
+            flex: 2;
+            min-width: 600px;
+            display: flex;
+            flex-direction: column;
+        }
+        .canvas-wrapper {
+            background: #ffffff;
+            border-radius: 32px;
+            padding: 16px;
+            box-shadow: 0 12px 28px -12px #dac0b2, 0 0 0 2px #ffede3;
+            flex: 1; /* 占满高度 */
+            display: flex;
+            align-items: center;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: auto;
+            background: white;
+            border-radius: 24px;
+            cursor: grab;
+            box-shadow: inset 0 2px 6px #f7eae2;
+            max-height: 100%;
+        }
+        canvas:active {
+            cursor: grabbing;
+        }
+
+        /* 右侧信息列 - 文字缩小 */
+        .info-column {
+            flex: 1;
+            min-width: 260px;
+            background-color: #fdf8f3;
+            border-radius: 36px;
+            padding: 20px 18px;
+            box-shadow: inset 0 0 0 2px #ffeae1, 0 8px 18px -8px #e3cfc2;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        /* 图例区 - 更紧凑 */
+        .legend-area {
+            background: #fff7e8;
+            border-radius: 40px;
+            padding: 12px 12px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 16px;
+            border: 2px solid #ffe6c2;
+            flex-shrink: 0;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.85rem;  /* 缩小字体 */
+            color: #6b5344;
+            font-weight: 500;
+        }
+        .legend-dot {
+            width: 24px;
+            height: 24px;
+            border-radius: 8px;
+        }
+        .legend-dot.blue-bg { background: #c7e1f5; opacity: 0.8; border-radius: 6px; }
+        .legend-dot.dash-blue { 
+            background: none; 
+            border-bottom: 4px dashed #90b8d6; 
+            width: 30px; 
+            height: 4px; 
+            border-radius: 0;
+        }
+        .legend-dot.yellow-line { 
+            background: #fad275;
+            height: 5px; 
+            width: 32px; 
+            border-radius: 20px;
+        }
+        .legend-dot.black-point { 
+            background: #a78e7a; 
+            border-radius: 50%; 
+            width: 14px; 
+            height: 14px; 
+        }
+
+        /* 右侧卡片 - 缩小所有文字 */
+        .info-card {
+            background: white;
+            border-radius: 28px;
+            padding: 16px 16px;
+            box-shadow: 0 4px 12px #f6e2d6;
+            border: 1px solid #ffe0b5;
+        }
+        .card-title {
+            font-size: 1.1rem;  /* 缩小标题 */
+            font-weight: 600;
+            color: #ab7b63;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .card-title i {
+            font-size: 1.4rem;
+        }
+        .vertex-list {
+            list-style: none;
+        }
+        .vertex-list li {
+            padding: 6px 12px;
+            background: #fff6f0;
+            border-radius: 30px;
+            margin-bottom: 6px;
+            font-family: monospace;
+            font-size: 0.9rem;  /* 缩小 */
+            color: #624d41;
+            border-left: 6px solid #ffe0b5;
+        }
+        .opt-highlight {
+            background: #fff7e8;
+            border-radius: 24px;
+            padding: 12px;
+            font-size: 1rem;  /* 缩小 */
+            text-align: center;
+            color: #5b4236;
+            font-weight: 600;
+        }
+        .opt-highlight .big {
+            font-size: 1.6rem;  /* 缩小 */
+            color: #dba959;
+        }
+        .drag-instruction {
+            background: #fff7e8;
+            border-radius: 28px;
+            padding: 12px 14px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: #7c5b49;
+            font-size: 0.85rem;  /* 缩小 */
+            margin: 0;
+        }
+        .drag-instruction .icon {
+            font-size: 1.6rem;
+        }
+        .share-link {
+            background: #f1ddd2;
+            border-radius: 40px;
+            padding: 8px 14px;
+            color: #5b3f31;
+            word-break: break-all;
+            font-size: 0.8rem;  /* 缩小 */
+            border: 2px dashed #cfaa96;
+            text-align: center;
+        }
+
+        /* 底部 - 完全对齐，无留白 */
+        .footer-note {
+            margin-top: 16px;
+            background: #fff7e8;
+            border-radius: 40px;
+            padding: 10px 20px;
+            text-align: center;
+            color: #8b6f5f;
+            font-size: 0.9rem;
+            border: 2px solid #ffe0b5;
+            flex-shrink: 0; /* 防止压缩 */
+            width: 100%; /* 确保宽度100% */
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <!-- 标题区：最上方 -->
+    <div class="title-section">
+        <div class="main-title">
+            图解法求解线性规划问题
+            <span>第二题</span>
+        </div>
+        <div class="sub-title">
+            <span class="constraint">min z = x₁ + 1.5 x₂</span>
+            <span class="constraint">x₁ + 3x₂ ≥ 3</span>
+            <span class="constraint">x₁ + x₂ ≥ 2</span>
+            <span class="constraint">x₁, x₂ ≥ 0</span>
+        </div>
+    </div>
+
+    <!-- 左右布局 -->
+    <div class="main-panel">
+        <!-- 左侧画布 -->
+        <div class="canvas-column">
+            <div class="canvas-wrapper">
+                <canvas id="mintCanvas" width="700" height="550"></canvas>
+            </div>
+        </div>
+
+        <!-- 右侧信息列（所有文字已缩小） -->
+        <div class="info-column">
+            <!-- 图例区 -->
+            <div class="legend-area">
+                <div class="legend-item"><div class="legend-dot blue-bg"></div> 可行域</div>
+                <div class="legend-item"><div class="legend-dot dash-blue"></div> 约束边界</div>
+                <div class="legend-item"><div class="legend-dot yellow-line"></div> 目标函数</div>
+                <div class="legend-item"><div class="legend-dot black-point"></div> 顶点</div>
+            </div>
+
+            <!-- 顶点信息 -->
+            <div class="info-card">
+                <div class="card-title">
+                    <i>📍</i> 可行域顶点
+                </div>
+                <ul class="vertex-list">
+                    <li>A (0, 2)</li>
+                    <li>B (1.5, 0.5)  <span style="color:#e07c5a; font-weight:700;">★ 最优解</span></li>
+                    <li>C (3, 0)</li>
+                </ul>
+            </div>
+
+            <!-- 当前状态 -->
+            <div class="info-card">
+                <div class="card-title">
+                    <i>✨</i> 当前状态
+                </div>
+                <div class="opt-highlight" id="optimalDisplay">
+                    拖动黄线观察<br>
+                    <span class="big" id="zValueDisplay">z = 2.25</span>
+                </div>
+            </div>
+
+            <!-- 操作说明 -->
+            <div class="drag-instruction">
+                <span class="icon">🖱️</span>
+                <span><strong>鼠标拖动画布</strong> — 上下移动黄色目标线<br>向下越低越优 (最小化问题)</span>
+            </div>
+
+            <!-- 分享链接 -->
+            <div class="share-link">
+                🔗 可将本页链接分享给任何人
+            </div>
+        </div>
+    </div>
+
+    <!-- 底部 - 完美对齐，无留白 -->
+    <div class="footer-note">
+        ⭐ 本问题具有 <strong>唯一最优解 (1.5, 0.5)</strong> ，最优值 z = 2.25 。向下拖动黄色线至刚好离开淡蓝色区域即得。
+    </div>
+</div>
+
+<script>
+    (function() {
+        const canvas = document.getElementById('mintCanvas');
+        const ctx = canvas.getContext('2d');
+        const w = 700, h = 550;
+
+        // 数学范围: x:0~5, y:0~5
+        const padding = 70;
+        const xMin = 0, xMax = 5.0, yMin = 0, yMax = 5.0;
+
+        function toCanvasX(px) {
+            return padding + (px / xMax) * (w - 2 * padding);
+        }
+        function toCanvasY(py) {
+            return h - padding - (py / yMax) * (h - 2 * padding);
+        }
+
+        // 目标函数 z = x1 + 1.5 x2  => x2 = (z - x1)/1.5
+        let currentZ = 2.25;
+        let isDragging = false;
+        let lastMouseY = 0;
+
+        const zSpan = document.getElementById('zValueDisplay');
+
+        canvas.addEventListener('mousedown', (e) => {
+            isDragging = true;
+            lastMouseY = e.clientY;
+            canvas.style.cursor = 'grabbing';
+            e.preventDefault();
+        });
+        window.addEventListener('mousemove', (e) => {
+            if (!isDragging) return;
+            const deltaY = e.clientY - lastMouseY;
+            const scale = yMax / (h - 2 * padding);
+            const deltaZ = -deltaY * scale * 1.2;
+            currentZ += deltaZ;
+            if (currentZ < 0.2) currentZ = 0.2;
+            if (currentZ > 6.0) currentZ = 6.0;
+            lastMouseY = e.clientY;
+            drawCanvas();
+            zSpan.innerText = 'z = ' + currentZ.toFixed(2);
+        });
+        window.addEventListener('mouseup', () => {
+            isDragging = false;
+            canvas.style.cursor = 'grab';
+        });
+        window.addEventListener('mouseleave', () => {
+            isDragging = false;
+            canvas.style.cursor = 'grab';
+        });
+
+        function drawCanvas() {
+            ctx.clearRect(0, 0, w, h);
+
+            // 极浅灰网格
+            ctx.save();
+            ctx.strokeStyle = '#f0ded3';
+            ctx.lineWidth = 0.8;
+            for (let i = 0; i <= xMax; i+=0.5) {
+                ctx.beginPath();
+                ctx.moveTo(toCanvasX(i), toCanvasY(0));
+                ctx.lineTo(toCanvasX(i), toCanvasY(yMax));
+                ctx.stroke();
+            }
+            for (let j = 0; j <= yMax; j+=0.5) {
+                ctx.beginPath();
+                ctx.moveTo(toCanvasX(0), toCanvasY(j));
+                ctx.lineTo(toCanvasX(xMax), toCanvasY(j));
+                ctx.stroke();
+            }
+            ctx.restore();
+
+            // 坐标轴
+            ctx.beginPath();
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = '#b4a08e';
+            ctx.moveTo(toCanvasX(0), toCanvasY(0));
+            ctx.lineTo(toCanvasX(xMax), toCanvasY(0));
+            ctx.stroke();
+            ctx.moveTo(toCanvasX(0), toCanvasY(0));
+            ctx.lineTo(toCanvasX(0), toCanvasY(yMax));
+            ctx.stroke();
+            ctx.fillStyle = '#957a68';
+            ctx.font = 'bold 14px "Quicksand"';
+            ctx.fillText('x₁', toCanvasX(4.7), toCanvasY(-0.15));
+            ctx.fillText('x₂', toCanvasX(-0.2), toCanvasY(4.7));
+
+            // 可行域阴影
+            const shadowPoly = [
+                {x:0, y:2}, {x:1.5, y:0.5}, {x:3, y:0},
+                {x:5, y:0}, {x:5, y:5}, {x:0, y:5}
+            ];
+            ctx.beginPath();
+            ctx.fillStyle = '#d3e8f5';
+            ctx.globalAlpha = 0.5;
+            ctx.moveTo(toCanvasX(shadowPoly[0].x), toCanvasY(shadowPoly[0].y));
+            for (let i=1; i<shadowPoly.length; i++) {
+                ctx.lineTo(toCanvasX(shadowPoly[i].x), toCanvasY(shadowPoly[i].y));
+            }
+            ctx.closePath();
+            ctx.fill();
+            ctx.globalAlpha = 1;
+
+            // 约束虚线
+            ctx.save();
+            ctx.setLineDash([6, 6]);
+            ctx.lineWidth = 2.2;
+            ctx.strokeStyle = '#90b8d6';
+            ctx.beginPath();
+            ctx.moveTo(toCanvasX(0), toCanvasY(1));
+            ctx.lineTo(toCanvasX(3), toCanvasY(0));
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(toCanvasX(0), toCanvasY(2));
+            ctx.lineTo(toCanvasX(2), toCanvasY(0));
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.restore();
+
+            // 顶点
+            const vertices = [
+                {x:0, y:2}, {x:1.5, y:0.5}, {x:3, y:0}
+            ];
+            vertices.forEach(v => {
+                ctx.beginPath();
+                ctx.arc(toCanvasX(v.x), toCanvasY(v.y), 7, 0, 2*Math.PI);
+                ctx.fillStyle = '#bda392';
+                ctx.fill();
+                ctx.fillStyle = 'white';
+                ctx.font = 'bold 11px "Quicksand"';
+                ctx.fillText(`(${v.x},${v.y})`, toCanvasX(v.x)+12, toCanvasY(v.y)-10);
+            });
+
+            // 目标函数 - 浅黄色
+            ctx.beginPath();
+            ctx.strokeStyle = '#fad275';  // 浅黄色
+            ctx.lineWidth = 4;
+            let startX = 0, startY = (currentZ - startX) / 1.5;
+            let endX = 5, endY = (currentZ - endX) / 1.5;
+            if (startY < 0) { startY = 0; startX = currentZ; }
+            if (endY < 0) { endY = 0; endX = currentZ; }
+            if (startY > 5) { startY = 5; startX = currentZ - 1.5*5; }
+            if (endY > 5) { endY = 5; endX = currentZ - 1.5*5; }
+            ctx.moveTo(toCanvasX(startX), toCanvasY(startY));
+            ctx.lineTo(toCanvasX(endX), toCanvasY(endY));
+            ctx.stroke();
+
+            // 标注当前z
+            ctx.font = 'bold 20px "Quicksand"';
+            ctx.fillStyle = '#dba959';
+            ctx.fillText(`z = ${currentZ.toFixed(2)}`, toCanvasX(3.3), toCanvasY(4.2));
+        }
+
+        drawCanvas();
+        zSpan.innerText = 'z = ' + currentZ.toFixed(2);
+    })();
+</script>
+</body>
+</html>
